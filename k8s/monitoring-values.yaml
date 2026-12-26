@@ -1,0 +1,18 @@
+# Values for kube-prometheus-stack: focused on the assignment, light on resources.
+grafana:
+  adminPassword: admin
+  defaultDashboardsEnabled: false
+  service:
+    type: NodePort
+prometheus:
+  prometheusSpec:
+    retention: 2h
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+      limits: { cpu: 1, memory: 1Gi }
+alertmanager:
+  enabled: true
+kubeStateMetrics:
+  enabled: true
+nodeExporter:
+  enabled: true

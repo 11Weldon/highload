@@ -1,0 +1,31 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: go-service-ingress
+  namespace: highload
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: highload.local
+      http:
+        paths:
+          - path: /analyze
+            pathType: Prefix
+            backend:
+              service:
+                name: go-service
+                port: { number: 80 }
+          - path: /metrics
+            pathType: Prefix
+            backend:
+              service:
+                name: go-service
+                port: { number: 80 }
+          - path: /ingest
+            pathType: Prefix
+            backend:
+              service:
+                name: go-service
+                port: { number: 80 }

@@ -1,0 +1,125 @@
+# Three Grafana dashboards (RPS / Latency / Anomalies) loaded by the
+# kube-prometheus-stack Grafana sidecar (label grafana_dashboard=1).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-rps
+  namespace: highload
+  labels:
+    grafana_dashboard: "1"
+data:
+  rps.json: |
+    {
+      "title": "Highload — RPS и трафик",
+      "uid": "hl-rps",
+      "timezone": "browser",
+      "refresh": "10s",
+      "time": { "from": "now-15m", "to": "now" },
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "RPS по эндпоинтам (rate 1m)",
+          "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 },
+          "targets": [{ "expr": "sum by (endpoint) (rate(service_requests_total[1m]))", "legendFormat": "{{endpoint}}" }],
+          "fieldConfig": { "defaults": { "unit": "reqps" } }
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "Ingest-события/сек",
+          "gridPos": { "h": 9, "w": 12, "x": 12, "y": 0 },
+          "targets": [{ "expr": "rate(service_ingest_total[1m])", "legendFormat": "ingest rps" }],
+          "fieldConfig": { "defaults": { "unit": "reqps" } }
+        },
+        {
+          "id": 3, "type": "timeseries", "title": "Rolling average RPS (окно 50)",
+          "gridPos": { "h": 9, "w": 12, "x": 0, "y": 9 },
+          "targets": [
+            { "expr": "service_rolling_avg_rps", "legendFormat": "rolling avg" },
+            { "expr": "service_forecast_rps", "legendFormat": "forecast" }
+          ]
+        },
+        {
+          "id": 4, "type": "stat", "title": "Всего HTTP-запросов",
+          "gridPos": { "h": 9, "w": 12, "x": 12, "y": 9 },
+          "targets": [{ "expr": "sum(service_requests_total)", "legendFormat": "requests" }]
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-latency
+  namespace: highload
+  labels:
+    grafana_dashboard: "1"
+data:
+  latency.json: |
+    {
+      "title": "Highload — Задержка (Latency)",
+      "uid": "hl-latency",
+      "timezone": "browser",
+      "refresh": "10s",
+      "time": { "from": "now-15m", "to": "now" },
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "Latency по эндпоинтам (сек)",
+          "gridPos": { "h": 10, "w": 12, "x": 0, "y": 0 },
+          "targets": [{ "expr": "sum by (endpoint) (rate(service_request_duration_seconds_sum[1m]) / rate(service_request_duration_seconds_count[1m]))", "legendFormat": "{{endpoint}} avg" }]
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "Перцентили p50 / p95 / p99 (все эндпоинты)",
+          "gridPos": { "h": 10, "w": 12, "x": 12, "y": 0 },
+          "targets": [
+            { "expr": "histogram_quantile(0.50, sum by (le) (rate(service_request_duration_seconds_bucket[5m])))", "legendFormat": "p50" },
+            { "expr": "histogram_quantile(0.95, sum by (le) (rate(service_request_duration_seconds_bucket[5m])))", "legendFormat": "p95" },
+            { "expr": "histogram_quantile(0.99, sum by (le) (rate(service_request_duration_seconds_bucket[5m])))", "legendFormat": "p99" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "s", "custom": { "thresholdsStyle": { "mode": "line" } }, "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 0.05 } ] } } }
+        },
+        {
+          "id": 3, "type": "timeseries", "title": "Backlog ingest-канала (событий)",
+          "gridPos": { "h": 9, "w": 24, "x": 0, "y": 10 },
+          "targets": [{ "expr": "service_pipeline_backlog", "legendFormat": "backlog" }]
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-anomalies
+  namespace: highload
+  labels:
+    grafana_dashboard: "1"
+data:
+  anomalies.json: |
+    {
+      "title": "Highload — Аномалии (z-score)",
+      "uid": "hl-anomalies",
+      "timezone": "browser",
+      "refresh": "10s",
+      "time": { "from": "now-15m", "to": "now" },
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "Аномалий в минуту (алерт при >5)",
+          "gridPos": { "h": 10, "w": 12, "x": 0, "y": 0 },
+          "targets": [{ "expr": "sum(increase(service_anomalies_total[1m]))", "legendFormat": "anomalies/min" }],
+          "fieldConfig": { "defaults": { "custom": { "thresholdsStyle": { "mode": "line" } }, "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 5 } ] } } }
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "Всего аномалий (кумулятивно)",
+          "gridPos": { "h": 10, "w": 12, "x": 12, "y": 0 },
+          "targets": [{ "expr": "sum(service_anomalies_total)", "legendFormat": "total" }]
+        },
+        {
+          "id": 3, "type": "timeseries", "title": "Rolling average CPU, % (окно 50)",
+          "gridPos": { "h": 9, "w": 12, "x": 0, "y": 10 },
+          "targets": [{ "expr": "service_rolling_avg_cpu", "legendFormat": "cpu rolling avg" }],
+          "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } }
+        },
+        {
+          "id": 4, "type": "timeseries", "title": "CPU подов (container)",
+          "gridPos": { "h": 9, "w": 12, "x": 12, "y": 10 },
+          "targets": [{ "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"highload\", container=\"go-service\"}[1m]))", "legendFormat": "{{pod}}" }]
+        }
+      ]
+    }

@@ -1,0 +1,42 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: go-service-monitor
+  namespace: highload
+  labels:
+    release: monitoring # matches kube-prometheus-stack selector by default
+spec:
+  selector:
+    matchLabels:
+      app: go-service
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: go-service-rules
+  namespace: highload
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: highload.anomalies
+      rules:
+        - alert: HighAnomalyRate
+          expr: increase(service_anomalies_total[1m]) > 5
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Аномалий больше 5 в минуту"
+            description: "z-score детектор выявил {{ $value }} аномалий за последнюю минуту."
+        - alert: HighLatency
+          expr: histogram_quantile(0.95, sum(rate(service_request_duration_seconds_bucket[5m])) by (le)) > 0.05
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "p95 latency выше 50 мс"
