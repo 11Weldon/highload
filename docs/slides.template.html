@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Презентация: Highload Go-сервис с ИИ-оптимизацией</title>
+<style>
+  @page { size: 297mm 167mm; margin: 0; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #fff; }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; color: #17203a; }
+  .slide { width: 297mm; height: 167mm; padding: 14mm 18mm 10mm; page-break-after: always; position: relative; display: flex; flex-direction: column; }
+  .slide:last-child { page-break-after: avoid; }
+  .kicker { font-size: 10pt; letter-spacing: .22em; text-transform: uppercase; color: #5b7bd5; font-weight: 700; margin-bottom: 4mm; }
+  h1 { font-size: 30pt; line-height: 1.15; margin-bottom: 6mm; }
+  h2 { font-size: 24pt; margin-bottom: 6mm; }
+  h3 { font-size: 13pt; margin: 3mm 0 2mm; color: #1f3d99; }
+  p, li { font-size: 12.5pt; line-height: 1.5; }
+  ul { padding-left: 7mm; }
+  li { margin: 1.6mm 0; }
+  .cols { display: flex; gap: 8mm; flex: 1; min-height: 0; }
+  .col { flex: 1; min-width: 0; }
+  .footer { position: absolute; bottom: 6mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between; font-size: 8.5pt; color: #8a93a8; border-top: 1px solid #e3e7f0; padding-top: 2mm; }
+  .accent { color: #1f3d99; }
+  b.n { color: #1f3d99; }
+  pre { background: #10141f; color: #d8e0f0; padding: 5mm 6mm; border-radius: 3mm; font-family: "SF Mono", Menlo, monospace; font-size: 10pt; line-height: 1.45; overflow: hidden; }
+  pre .c { color: #7a8699; }
+  table { border-collapse: collapse; width: 100%; font-size: 11pt; }
+  th, td { border: 1px solid #c6cdd8; padding: 2mm 3mm; text-align: left; }
+  th { background: #eef1f7; }
+  .kpis { display: flex; gap: 5mm; margin-top: 6mm; }
+  .kpi { flex: 1; background: #f0f4fc; border-top: 2mm solid #3567d6; border-radius: 2mm; padding: 5mm 4mm; text-align: center; }
+  .kpi b { display: block; font-size: 21pt; color: #1f3d99; }
+  .kpi span { font-size: 9.5pt; color: #556; line-height: 1.25; display: block; margin-top: 1.5mm; }
+  .arch { font-family: "SF Mono", Menlo, monospace; font-size: 9.5pt; white-space: pre; background: #f6f8fb; border: 1px solid #dde3ec; padding: 4mm; border-radius: 3mm; line-height: 1.4; }
+  .shot { text-align: center; flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+  .shot img { max-width: 100%; max-height: 105mm; object-fit: contain; border: 1px solid #c6cdd8; border-radius: 2mm; }
+  .shot figcaption { font-size: 9.5pt; color: #556; margin-top: 2mm; }
+  .placeholder { border: 2px dashed #9aa6b8; background: #f6f8fb; padding: 18mm 10mm; border-radius: 3mm; text-align: center; }
+  .ph-title { font-weight: 700; font-size: 13pt; margin-bottom: 3mm; }
+  .ph-cmd code { background: #fff; font-size: 10.5pt; }
+  .ph-hint { font-size: 9pt; color: #71809a; margin-top: 2.5mm; }
+  .title-slide { justify-content: center; background: linear-gradient(135deg, #10141f 0%, #1f3d99 100%); color: #fff; }
+  .title-slide .kicker { color: #9db4f0; }
+  .title-slide h1 { font-size: 36pt; }
+  .title-slide .sub { font-size: 14pt; color: #c9d6f5; margin-top: 8mm; line-height: 1.6; }
+  .title-slide .who { margin-top: 16mm; font-size: 12.5pt; color: #e6ecfb; }
+  .two-shot { display: flex; gap: 6mm; flex: 1; min-height: 0; }
+  .two-shot .shot { flex: 1; }
+</style>
+</head>
+<body>
+
+<!-- ================= SLIDE 1: титул ================= -->
+<section class="slide title-slide">
+  <div class="kicker">Учебный проект · Highload · Go · Kubernetes</div>
+  <h1>Высоконагруженный сервис с ИИ-оптимизацией</h1>
+  <div class="sub">Потоковая телеметрия · rolling average (окно 50) · z-score детекция аномалий (2σ)<br>
+  Go 1.25 · Redis · Minikube · HPA · Ingress · Prometheus · Grafana · Alertmanager</div>
+  <div class="who">Джилтов Никита · 26 декабря 2026</div>
+</section>
+
+<!-- ================= SLIDE 2: цель и стек ================= -->
+<section class="slide">
+  <div class="kicker">1 · Введение</div>
+  <h2>Цель проекта и стек</h2>
+  <div class="cols">
+    <div class="col">
+      <h3>Цель</h3>
+      <p>Сервис приёма потоковых метрик на Go: <b class="n">≥1000 RPS</b> при латентности <b class="n">&lt;50 мс</b>,
+      статистическая аналитика нагрузки (без ML-моделей), кэш Redis, развертывание в Kubernetes
+      с автомасштабированием и полным мониторингом.</p>
+      <h3>Аналитика — чистый Go</h3>
+      <ul>
+        <li><b>Rolling average</b>, окно 50 событий — сглаживание и прогноз</li>
+        <li><b>Z-score</b>, порог 2σ — детекция аномалий нагрузки</li>
+        <li>Goroutines + channels — конвейер событий</li>
+      </ul>
+      <h3>Среда</h3>
+      <p>Локально: Minikube (docker driver, 4 CPU / 8 GB) на macOS.
+      Облако — опционально; Killercoda-аналогии описаны в README.</p>
+    </div>
+    <div class="col">
+      <h3>Стек</h3>
+      <table>
+        <tr><th>Слой</th><th>Технология</th></tr>
+        <tr><td>Сервис</td><td>Go 1.25, stdlib + client_golang</td></tr>
+        <tr><td>Кэш</td><td>Redis 7 (allkeys-lru, 256 MB)</td></tr>
+        <tr><td>Оркестрация</td><td>Kubernetes (Minikube), Helm 4</td></tr>
+        <tr><td>Масштабирование</td><td>HPA: CPU &gt;70%, 2–5 реплик</td></tr>
+        <tr><td>Маршрутизация</td><td>Ingress NGINX</td></tr>
+        <tr><td>Мониторинг</td><td>Prometheus · Grafana · Alertmanager</td></tr>
+        <tr><td>Нагрузка</td><td>loadgen (in-cluster) · ab · Locust</td></tr>
+      </table>
+      <div class="kpis">
+        <div class="kpi"><b>1000 RPS</b><span>5 минут · 0 ошибок</span></div>
+        <div class="kpi"><b>4.3 мс</b><span>p99 латентность</span></div>
+        <div class="kpi"><b>2→5</b><span>реплик по HPA</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>Highload Go-сервис</span><span>2 / 12</span></div>
+</section>
+
+<!-- ================= SLIDE 3: архитектура ================= -->
+<section class="slide">
+  <div class="kicker">2 · Архитектура</div>
+  <h2>Конвейер «ingest → channel → analytics → кэш»</h2>
+  <div class="arch">
+              ┌─────────────────────── Pod: go-service (×2..5, HPA по CPU 70%) ───────────────────────┐
+              │                                                                                       │
+ POST /ingest │  хендлер ──► channel (10000) ──► analytics worker ──► cache writer                    │
+ ────────────►│  (валидация,   backlog-gauge      окно 50 · z-score 2σ    Redis SET (TTL 30с)          │
+ GET /analyze │   202 Accepted                   + forecast               LPUSH/LTRIM аномалии          │
+ GET /metrics │                                   единственный             + in-memory fallback          │
+              │                                   потребитель канала                                     │
+              └───────────────────────────────────────────────────────────────────────────────────────┘
+                                        ▲ ServiceMonitor 15с        │ scrape /metrics
+              ┌─────────────┐  ┌────────┴────────┐  ┌───────────────▼──┐  ┌──────────────┐
+              │    Redis 7  │  │    Grafana      │  │   Prometheus     │─►│ Alertmanager │
+              │ allkeys-lru │  │  3 дашборда     │  │ rules: 2σ·alert  │  │ аномалии&gt;5/мин│
+              └─────────────┘  └─────────────────┘  └──────────────────┘  └──────────────┘
+ Ingress NGINX (highload.local): /ingest · /analyze · /metrics ──► Service ──► поды (kube-proxy)
+  </div>
+  <div class="kpis">
+    <div class="kpi"><b>725 нс</b><span>одно событие аналитики (бенчмарк)</span></div>
+    <div class="kpi"><b>1.4 млн/с</b><span>пропускная способность воркера</span></div>
+    <div class="kpi"><b>503</b><span>backpressure при переполнении канала</span></div>
+    <div class="kpi"><b>37.6 MB</b><span>Docker-образ (&lt;300 MB)</span></div>
+  </div>
+  <div class="footer"><span>Highload Go-сервис</span><span>3 / 12</span></div>
+</section>
+
+<!-- ================= SLIDE 4: код ================= -->
+<section class="slide">
+  <div class="kicker">3 · Реализация</div>
+  <h2>Ядро аналитики: окно 50 + z-score (чистый Go)</h2>
+  <div class="cols">
+    <div class="col">
+<pre><span class="c">// Оценка события против предыдущих 50 (событие</span>
+<span class="c">// не входит в своё референсное окно)</span>
+func (e *Engine) Process(ev MetricEvent) Analysis {
+    ref := e.window.Stats()   <span class="c">// μ, σ до включения</span>
+    anoms := e.detector.Detect(ev, ref)
+    e.window.Push(ev)         <span class="c">// кольцевой буфер</span>
+    after := e.window.Stats()
+    return Analysis{
+        ForecastRPS: after.MeanRPS,  <span class="c">// прогноз</span>
+        Anomalies:   anoms,          <span class="c">// |z| &gt; 2</span>
+    }
+}
+
+func (d *Detector) Detect(e MetricEvent, ref Stats) []Anomaly {
+    z := (e.CPU - ref.MeanCPU) / ref.StdCPU
+    if math.Abs(z) > d.z {   <span class="c">// 2σ</span>
+        return append(out, Anomaly{"cpu", e, z})
+    }
+}</pre>
+    </div>
+    <div class="col">
+      <h3>Пайплайн на горутинах</h3>
+      <ul>
+        <li>HTTP-хендлеры только валидируют и кладут в канал — быстрый путь</li>
+        <li>Один analytics-worker сохраняет порядок событий (корректное окно)</li>
+        <li>Cache-writer пишет в Redis асинхронно, с теневой копией в памяти</li>
+        <li>Backpressure: заполненный канал → 503 (shed load, а не рост очереди)</li>
+      </ul>
+      <h3>Качество на синтетике (go test)</h3>
+      <table>
+        <tr><th>Метрика</th><th>Результат</th><th>Порог</th></tr>
+        <tr><td>Точность прогноза</td><td><b>98.05%</b></td><td>&gt;70%</td></tr>
+        <tr><td>Recall детекции</td><td><b>100%</b></td><td>&gt;70%</td></tr>
+        <tr><td>False positives</td><td><b>9.39%</b></td><td>&lt;10%</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="footer"><span>Highload Go-сервис</span><span>4 / 12</span></div>
+</section>
+
+<!-- ================= SLIDE 5: развертывание ================= -->
+<section class="slide">
+  <div class="kicker">4 · Развёртывание</div>
+  <h2>Kubernetes: Deployment · Redis · HPA · Ingress</h2>
+  <div class="cols">
+    <div class="col">
+<pre><span class="c"># кластер + аддоны</span>
+minikube start --cpus=4 --memory=8g
+minikube addons enable ingress metrics-server
+
+<span class="c"># образы</span>
+docker build -t go-service:latest .
+minikube image load go-service:latest
+
+<span class="c"># приложение (8 манифестов)</span>
+kubectl apply -f k8s/
+
+<span class="c"># мониторинг одним релизом</span>
+helm install monitoring prometheus-community/\
+kube-prometheus-stack -f k8s/monitoring-values.yaml</pre>
+      <table>
+        <tr><th>Объект</th><th>Параметры</th></tr>
+        <tr><td>Deployment</td><td>2 реплики · requests 100m/128Mi · probes healthz/readyz</td></tr>
+        <tr><td>HPA</td><td>CPU 70% · min 2 · max 5 · scaleUp 0s</td></tr>
+        <tr><td>Ingress</td><td>nginx · highload.local · /ingest /analyze /metrics</td></tr>
+        <tr><td>Redis</td><td>maxmemory 256mb · allkeys-lru · без персистентности</td></tr>
+      </table>
+    </div>
+    <div class="col shotcol">
+      {{IMG:01-pods|shot}}
+    </div>
+  </div>
+  <div class="footer"><span>Highload Go-сервис</span><span>5 / 12</span></div>
+</section>
+
+<!-- ================= SLIDE 6: мониторинг ================= -->
+<section class="slide">
+  <div class="kicker">5 · Мониторинг</div>
+  <h2>Prometheus · Grafana (3 дашборда) · Alertmanager</h2>
+  <div class="cols">
+    <div class="col">
+      <h3>Метрики сервиса</h3>
+      <ul>
+        <li><code>service_requests_total</code> — RPS по эндпоинтам/кодам</li>
+        <li><code>service_request_duration_seconds</code> — гистограмма латентности</li>
+        <li><code>service_anomalies_total</code> — счётчик аномалий</li>
+        <li>rolling avg / forecast / backlog канала — гауги</li>
+      </ul>
+      <h3>Алерты</h3>
+      <ul>
+        <li><b>HighAnomalyRate</b>: аномалий &gt; 5/мин → <b>firing</b> подтверждён</li>
+        <li><b>HighLatency</b>: p95 &gt; 50 мс</li>
+      </ul>
+      {{IMG:07-prometheus-alerts|shot}}
+    </div>
+    <div class="col">
+      {{IMG:03-grafana-rps|shot}}
+    </div>
+  </div>
+  <div class="footer"><span>Highload Go-сервис</span><span>6 / 12</span></div>
+</section>
+
+<!-- ================= SLIDE 7: нагрузочный тест ================= -->
+<section class="slide">
+  <div class="kicker">6 · Нагрузочное тестирование</div>
+  <h2>1000 RPS × 5 минут: 0 ошибок, p99 = 4.3 мс</h2>
+  <div class="cols">
+    <div class="col">
+      <table>
+        <tr><th>Метрика</th><th>1000 RPS × 5м</th><th>3000 RPS × 4м</th></tr>
+        <tr><td>Запросов</td><td>299 900</td><td>720 000</td></tr>
+        <tr><td>Ошибок</td><td><b>0</b></td><td><b>0</b></td></tr>
+        <tr><td>Достигнуто RPS</td><td>1000</td><td>3000</td></tr>
+        <tr><td>p50</td><td>0.87 мс</td><td>1.24 мс</td></tr>
+        <tr><td>p95</td><td>2.57 мс</td><td>3.55 мс</td></tr>
+        <tr><td>p99</td><td><b>4.25 мс</b></td><td><b>5.29 мс</b></td></tr>
+        <tr><td>max</td><td>16.8 мс</td><td>14.6 мс</td></tr>
+      </table>
+      <p style="margin-top:4mm">Методика: генератор <b>внутри кластера</b> (Job → ClusterIP),
+      путь трафика как в продакшне; Apache Bench на одну реплику:
+      <b class="n">22 195 RPS</b>, 0 ошибок — запас ×22 к требованию.</p>
+    </div>
+    <div class="col shotcol">
+      {{IMG:11-loadtest-result|shot}}
+    </div>
+  </div>
+  <div class="footer"><span>Highload Go-сервис</span><span>7 / 12</span></div>
+</section>
+
+<!-- ================= SLIDE 8: скейлинг ================= -->
+<section class="slide">
+  <div class="kicker">7 · Автомасштабирование</div>
+  <h2>HPA: 2 → 3 → 5 реплик при 3000 RPS</h2>
+  <div class="cols">
+    <div class="col">
+      <table>
+        <tr><th>Фаза</th><th>CPU (от request)</th><th>Реплик</th></tr>
+        <tr><td>1000 RPS, устойч.</td><td>31–39%</td><td>2</td></tr>
+        <tr><td>Старт 3000 RPS</td><td><b>93%</b> &gt; 70%</td><td>2 → 3</td></tr>
+        <tr><td>Разгон</td><td><b>119%</b> &gt; 70%</td><td>3 → 5 (max)</td></tr>
+        <tr><td>Конвергенция</td><td>72% → цель</td><td>5</td></tr>
+      </table>
+      <ul style="margin-top:4mm">
+        <li>Масштабирование по событиям HPA: <code>SuccessfulRescale: New size 3/5</code></li>
+        <li>Латентность при скейлинге — без деградации (p99 ≤ 5.3 мс)</li>
+        <li>Новые поды включаются через readiness-пробу</li>
+      </ul>
+    </div>
+    <div class="col shotcol">
+      {{IMG:02-hpa|shot}}
+    </div>
+  </div>
+  <div class="footer"><span>Highload Go-сервис</span><span>8 / 12</span></div>
+</section>
+
+<!-- ================= SLIDE 9: аномалии в Grafana ================= -->
+<section class="slide">
+  <div class="kicker">8 · Аналитика в действии</div>
+  <h2>Детекция аномалий: от z-score до Alertmanager</h2>
+  <div class="cols">
+    <div class="col">
+      {{IMG:05-grafana-anomalies|shot}}
+    </div>
+    <div class="col">
+      <ul>
+        <li>Нагрузка с инъектированными всплесками CPU (каждые 20 с)</li>
+        <li>Всплеск → |z| &gt; 2σ → счётчик <code>service_anomalies_total</code></li>
+        <li>Топ-100 аномалий — в Redis (LPUSH + LTRIM), последние 10 — в GET /analyze</li>
+        <li>Правило <code>increase(service_anomalies_total[1m]) &gt; 5</code> → alert firing</li>
+      </ul>
+      {{IMG:10-service-logs|shot}}
+    </div>
+  </div>
+  <div class="footer"><span>Highload Go-сервис</span><span>9 / 12</span></div>
+</section>
+
+<!-- ================= SLIDE 10: оптимизация ================= -->
+<section class="slide">
+  <div class="kicker">9 · Оптимизация</div>
+  <h2>Профилирование pprof и тюнинг Redis</h2>
+  <div class="cols">
+    <div class="col">
+      <h3>pprof под нагрузкой 1000 RPS</h3>
+      <ul>
+        <li>Сэмплы: 900 мс CPU на 15 с — <b>6% одного ядра</b></li>
+        <li>Топ: <code>syscall.Syscall6</code> 33% — сервис I/O-bound</li>
+        <li>Аналитика в топ не входит — CPU-оптимизация не требуется</li>
+      </ul>
+      <h3>Redis</h3>
+      <ul>
+        <li><code>maxmemory 256mb</code> — кэш не OOM-ит ноду</li>
+        <li><code>allkeys-lru</code> — вытеснение неиспользуемых ключей</li>
+        <li>Персистентность off — чистый кэш</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3>Найденные проблемы и фиксы</h3>
+      <table>
+        <tr><th>Симптом</th><th>Причина</th><th>Решение</th></tr>
+        <tr><td>262 RPS через NodePort</td><td>потери в NAT docker-драйвера</td><td>тест внутрь кластера</td></tr>
+        <tr><td>544 RPS в Job</td><td>тикер 1мс голодал</td><td>тик 20мс + батчи</td></tr>
+        <tr><td>15% ошибок EAGAIN</td><td>не дренировалось тело → keep-alive рвался → порты кончились</td><td><code>io.Copy(io.Discard, …)</code></td></tr>
+      </table>
+      <p style="margin-top:3mm">После фиксов: ровно 1000 RPS, 0 ошибок — каждая проблема
+      локализована метриками (сервер видел 0 ошибок → потери на пути).</p>
+    </div>
+  </div>
+  <div class="footer"><span>Highload Go-сервис</span><span>10 / 12</span></div>
+</section>
+
+<!-- ================= SLIDE 11: результаты ================= -->
+<section class="slide">
+  <div class="kicker">10 · Итоги</div>
+  <h2>Результаты против критериев</h2>
+  <table style="font-size:12pt">
+    <tr><th>Требование</th><th>Цель</th><th>Достигнуто</th></tr>
+    <tr><td>Пропускная способность</td><td>≥1000 RPS</td><td><b class="n">1000 RPS × 5м, 0 ошибок</b> (пик 22 195 RPS на реплику)</td></tr>
+    <tr><td>Латентность</td><td>&lt;50 мс</td><td><b class="n">p99 = 4.3 мс</b></td></tr>
+    <tr><td>Точность аналитики</td><td>&gt;70%</td><td><b class="n">98%</b> прогноз · <b class="n">100%</b> recall · FP 9.4%</td></tr>
+    <tr><td>Стек K8s</td><td>Redis/HPA/Ingress</td><td><b class="n">полный</b> + ConfigMap, ServiceMonitor, правила, дашборды</td></tr>
+    <tr><td>Масштабирование</td><td>до 4 реплик</td><td><b class="n">2 → 3 → 5</b> по CPU 70%</td></tr>
+    <tr><td>Мониторинг</td><td>2–3 дашборда</td><td><b class="n">3 дашборда</b> + алерт аномалий в firing</td></tr>
+    <tr><td>Образ</td><td>&lt;300 MB</td><td><b class="n">37.6 MB</b></td></tr>
+    <tr><td>Стабильность</td><td>99% uptime под нагрузкой</td><td><b class="n">0 рестартов</b> за 9 мин суммарной нагрузки</td></tr>
+  </table>
+  <div class="footer"><span>Highload Go-сервис</span><span>11 / 12</span></div>
+</section>
+
+<!-- ================= SLIDE 12: выводы ================= -->
+<section class="slide">
+  <div class="kicker">11 · Заключение</div>
+  <h2>Выводы и перспективы</h2>
+  <div class="cols">
+    <div class="col">
+      <h3>Выводы</h3>
+      <ul>
+        <li>Статистические методы (rolling average + z-score) на чистом Go дают
+        рабочую аномалий-детекцию без ML: 98% / 100% / 9.4% FP</li>
+        <li>Конвейер «хендлер → канал → воркер» отделяет приём от обработки:
+        1000 RPS при 6% CPU</li>
+        <li>Главные сложности — инфраструктурные (NAT, таймеры, порты), а не алгоритмические</li>
+        <li>Мониторинг окупился сразу: метрики локализовали потери до сервиса</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3>Перспективы</h3>
+      <ul>
+        <li>Глобальное окно детектора в Redis (прореживание потока между репликами)</li>
+        <li>Robust-статистики: MAD/IQR вместо σ против тяжёлых хвостов</li>
+        <li>EWMA / Holt'ы для трендовых прогнозов</li>
+        <li>HPA по кастомной метрике backlog канала вместо CPU</li>
+        <li>Перенос в Yandex Cloud Managed K8s — манифесты готовы</li>
+      </ul>
+      <h3>Применение</h3>
+      <ul>
+        <li>Мониторинг IoT-парка: выбросы CPU/нагрузки устройств</li>
+        <li>Adaptive rate-limiting API-шлюзов по rolling average RPS</li>
+        <li>Canary-анализ в SRE-конвейерах</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>Highload Go-сервис · Спасибо за внимание</span><span>12 / 12</span></div>
+</section>
+
+</body>
+</html>

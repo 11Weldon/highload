@@ -1,0 +1,32 @@
+# In-cluster load test: 1000 RPS for 5 minutes against the ClusterIP service.
+# Runs inside the cluster so the network path matches production traffic
+# (no NodePort/NAT flakiness), and kube-proxy load-balances across pods.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: loadtest-1000rps
+  namespace: highload
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 420
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: loadgen
+          image: loadgen:latest
+          imagePullPolicy: IfNotPresent
+          args:
+            - "-url"
+            - "http://go-service.highload.svc.cluster.local"
+            - "-rate"
+            - "1000"
+            - "-duration"
+            - "5m"
+            - "-spike-every"
+            - "20s"
+            - "-conns"
+            - "200"
+          resources:
+            requests: { cpu: "1", memory: 256Mi }
+            limits: { cpu: "2", memory: 512Mi }

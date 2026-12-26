@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Отчёт: высоконагруженный Go-сервис с ИИ-оптимизацией в Kubernetes</title>
+<style>
+  @page { size: A4; margin: 22mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font: 11pt/1.55 "Helvetica Neue", Arial, sans-serif; color: #1a1f2b; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 6pt; }
+  h2 { font-size: 14.5pt; border-bottom: 2px solid #3567d6; padding-bottom: 3pt; margin: 22pt 0 8pt; page-break-after: avoid; }
+  h3 { font-size: 12pt; margin: 14pt 0 6pt; page-break-after: avoid; }
+  p, li { text-align: justify; }
+  code, pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.6pt; }
+  code { background: #eef1f7; padding: 1px 4px; border-radius: 3px; }
+  pre { background: #10141f; color: #d8e0f0; padding: 10px 12px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; page-break-inside: avoid; }
+  pre .c { color: #7a8699; }
+  table { border-collapse: collapse; width: 100%; margin: 10pt 0; font-size: 9.6pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #c6cdd8; padding: 4pt 7pt; text-align: left; vertical-align: top; }
+  th { background: #eef1f7; }
+  .titlepage { text-align: center; padding-top: 140pt; page-break-after: always; }
+  .titlepage .uni { font-size: 13pt; margin-bottom: 60pt; }
+  .titlepage h1 { font-size: 22pt; line-height: 1.3; margin-bottom: 20pt; }
+  .titlepage .sub { color: #444; font-size: 12pt; margin-bottom: 90pt; }
+  .titlepage .who { font-size: 12pt; line-height: 1.9; }
+  .shot { margin: 10pt 0; text-align: center; page-break-inside: avoid; }
+  .shot img { max-width: 100%; border: 1px solid #c6cdd8; border-radius: 4px; }
+  .shot figcaption, .placeholder + .cap { font-size: 9pt; color: #555; margin-top: 3pt; }
+  .placeholder { border: 2px dashed #9aa6b8; background: #f6f8fb; padding: 26pt 14pt; border-radius: 6px; text-align: center; }
+  .ph-title { font-weight: 600; margin-bottom: 6pt; }
+  .ph-cmd code { background: #fff; }
+  .ph-hint { font-size: 8.6pt; color: #71809a; margin-top: 6pt; }
+  .kpi { display: flex; gap: 8pt; margin: 10pt 0; }
+  .kpi div { flex: 1; border: 1px solid #c6cdd8; border-top: 3px solid #3567d6; border-radius: 5px; padding: 8pt 6pt; text-align: center; }
+  .kpi b { display: block; font-size: 14pt; color: #1f3d99; }
+  .kpi span { font-size: 8.6pt; color: #555; }
+  .toc { background: #f6f8fb; border: 1px solid #dde3ec; border-radius: 6px; padding: 10pt 16pt; }
+  .toc ol { margin: 6pt 0; padding-left: 18pt; }
+  .arch { font-family: "SF Mono", Menlo, monospace; font-size: 8.8pt; white-space: pre; background: #f6f8fb; border: 1px solid #dde3ec; padding: 10pt; border-radius: 6px; overflow-x: auto; }
+  .small { font-size: 9pt; color: #556; }
+  .pagebreak { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<!-- ==================== ТИТУЛЬНЫЙ ЛИСТ ==================== -->
+<div class="titlepage">
+  <div class="uni">ОТЧЁТ ПО УЧЕБНОМУ ПРОЕКТУ<br>«Разработка и развертывание высоконагруженного сервиса с ИИ-оптимизацией на Go в Kubernetes»</div>
+  <h1>Потоковый сервис телеметрии со статистической аналитикой нагрузки: Go · Redis · Kubernetes · Prometheus</h1>
+  <div class="sub">Rolling average (окно 50) · детекция аномалий z-score (2σ) · HPA · Ingress · Grafana · нагрузочные тесты 1000–3000 RPS</div>
+  <div class="who">
+    Выполнил: Джилтов Никита<br>
+    Среда: Minikube (macOS, Docker driver, 4 CPU / 8 GB)<br>
+    Дата: 26 декабря 2026 г.
+  </div>
+</div>
+
+<!-- ==================== СОДЕРЖАНИЕ ==================== -->
+<div class="toc">
+<b>Содержание</b>
+<ol>
+  <li>Введение</li>
+  <li>Архитектура решения</li>
+  <li>Реализация статистической аналитики на Go</li>
+  <li>Развертывание в Kubernetes</li>
+  <li>Мониторинг: Prometheus, Grafana, Alertmanager</li>
+  <li>Нагрузочное тестирование и автомасштабирование</li>
+  <li>Оптимизация и профилирование</li>
+  <li>Заключение</li>
+  <li>Ссылки</li>
+  <li>Приложения (манифесты, код, логи)</li>
+</ol>
+</div>
+
+<!-- ==================== 1. ВВЕДЕНИЕ ==================== -->
+<h2>1. Введение</h2>
+<p><b>Цель проекта</b> — разработать и развернуть высоконагруженный сервис на Go для
+обработки потоковых данных (телеметрия вида «timestamp, CPU, RPS»), дополнить его
+аналитикой нагрузки на статистических методах без полноценных ML-моделей
+(сглаживание rolling average с окном 50 событий, детекция аномалий z-score с
+порогом 2σ), развернуть локально в Minikube с автомасштабированием (HPA по CPU),
+кэшированием (Redis), Ingress и полным мониторингом (Prometheus + Grafana +
+Alertmanager), и подтвердить нагрузочными тестами пропускную способность не менее
+1000 RPS при задержке менее 50 мс.</p>
+<p><b>Задачи:</b> (1) спроектировать конвейер обработки событий на goroutines и
+channels; (2) реализовать и протестировать статистическую аналитику; (3)
+контейнеризировать и развернуть стек в Kubernetes (Deployment ×2, Redis, ConfigMap,
+Service, Ingress NGINX, HPA 2–5); (4) настроить экспорт метрик, дашборды и алерт
+«аномалий &gt; 5/мин»; (5) провести нагрузочные тесты (Apache Bench + собственный
+loadgen в кластере) с доказательствами скейлинга; (6) выполнить базовое
+профилирование pprof и тюнинг Redis.</p>
+<p><b>Стек и обоснование выборов.</b> Язык Go 1.25 — компилируемый рантайм с
+дешёвыми goroutines для конвейера событий; Redis 7 — кэш снимков аналитики с
+eviction-политикой <code>allkeys-lru</code>; Kubernetes (Minikube, docker driver)
+— локальный оркестратор, максимально близкий к боевому; kube-prometheus-stack
+(Helm) — индустриальный стандарт мониторинга. Среда — локальная машина
+(macOS, 12 CPU), онлайне-лаборатория не потребовалась; эквивалентные шаги для
+Killercoda приведены в README и разделе 4.</p>
+
+<div class="kpi">
+  <div><b>1000 RPS</b><span>5 минут, 0 ошибок</span></div>
+  <div><b>4.3 мс</b><span>p99 латентность</span></div>
+  <div><b>2→3→5</b><span>реплик по HPA</span></div>
+  <div><b>37.6 MB</b><span>Docker-образ</span></div>
+</div>
+
+<!-- ==================== 2. АРХИТЕКТУРА ==================== -->
+<h2>2. Архитектура решения</h2>
+<p>Сервис построен как асинхронный конвейер: HTTP-хендлеры только валидируют
+событие и кладут его в буферизованный канал (быстрый путь, 202 Accepted), а вся
+аналитика выполняется в отдельных горутинах. Это классическая схема
+«accept → queue → process», позволяющая HTTP-слою не блокироваться на вычислениях
+и внешних вызовах (Redis) и деградировать под перегрузкой управляемо (shed load,
+HTTP 503 при переполнении канала вместо бесконтрольного роста очереди).</p>
+<div class="arch">
+                ┌────────────────────────── Pod: go-service (×2..5, HPA) ─────────────────────────┐
+                │                                                                                     │
+  POST /ingest │  handler ──► channel (buf 10000) ──► analytics worker ──► cache writer           │
+  ────────────►│  (валидация     │                       (goroutine:         (goroutine:           │
+  GET /analyze │   JSON, 202)    │                        окно 50, z-score,   Redis SET/LPUSH,      │
+  GET /metrics │                 │                        forecast)          in-memory fallback)   │
+                │                 └─► metrics.PipelineBacklog (Prometheus gauge)                   │
+                └─────────────────────────────────────────────────────────────────────────────────┘
+                                          │ ServiceMonitor (15s)          ▼
+                                       ┌─────────────┐   scrape   ┌──────────────┐   eval rules   ┌──────────────┐
+                                       │ go-service  │◄───────────│  Prometheus  │───────────────►│ Alertmanager │
+                                       │  /metrics   │            │  ( retention │  HighAnomaly-  │  (алерт >5   │
+                                       └─────────────┘            │    2h )      │   Rate firing  │   аном/мин)  │
+                                                                  └──────┬───────┘                └──────────────┘
+                                                                         │ datasource
+                                                                  ┌──────▼───────┐      ┌───────────┐
+                                                                  │   Grafana    │◄────►│  Redis 7  │
+                                                                  │ 3 дашборда   │      │ allkeys-  │
+                                                                  └──────────────┘      │ lru,256MB │
+                                                                                        └───────────┘
+  Ingress NGINX (highload.local): /ingest, /analyze, /metrics ──► Service go-service:80 ──► поды
+  HPA: CPU > 70% от request (100m), min 2 / max 5, scaleUp stabilization 0s
+</div>
+<p><b>Поток данных.</b> Генератор нагрузки (Job в кластере или Locust/ab снаружи)
+отправляет POST /ingest с телеметрией IoT-вида: случайное блуждание CPU ±8 п.п. с
+гауссовым шумом σ=5 и редкими всплесками (симуляция аномалий устройства). Событие
+проходит валидацию (CPU ∈ [0,100], строгий JSON), попадает в канал, единственный
+analytics-worker сохраняет порядок событий (критично для корректного скользящего
+окна), считает статистику и записывает снимок в Redis (TTL 30 c) и список аномалий
+(LPUSH + LTRIM до 100). GET /analyze читает снимок из Redis (при недоступности —
+из теневой in-memory копии: сервис сохраняет работоспособность при отказе Redis,
+что проверено локальным запуском без Redis).</p>
+
+<h3>2.1. Ключевой код конвейера (internal/server/server.go)</h3>
+<pre><span class="c">// analyticsWorker — единственный потребитель канала событий: порядок</span>
+<span class="c">// событий обязателен для корректного скользящего окна.</span>
+func (s *Server) analyticsWorker() {
+    for ev := range s.events {
+        metrics.PipelineBacklog.Set(float64(len(s.events)))
+        res := s.engine.Process(ev)          <span class="c">// окно 50 + z-score 2σ</span>
+        metrics.IngestTotal.Inc()
+        metrics.RollingAvgCPU.Set(res.RollingAvgCPU)
+        if len(res.Anomalies) > 0 {
+            s.anomalies.Add(int64(len(res.Anomalies)))
+            metrics.AnomaliesTotal.Add(float64(len(res.Anomalies)))
+            for _, a := range res.Anomalies { s.store.AppendAnomaly(ctx, toMap(a)) }
+        }
+        s.store.SaveLatest(ctx, snapshot(res, s.anomalies.Load()))
+    }
+}</pre>
+<p>Полный исходный код (~600 строк Go с тестами) — в приложении и Git-репозитории.</p>
+
+<!-- ==================== 3. АНАЛИТИКА ==================== -->
+<h2>3. Реализация статистической аналитики на Go</h2>
+<h3>3.1. Rolling average (прогноз)</h3>
+<p><code>RollingWindow</code> — кольцевой буфер на 50 событий с мьютексом
+(безопасен для конкурентного чтения через <code>Snapshot()</code>). Прогноз
+следующего значения — среднее по окну (базовый алгоритм сглаживания,
+предписанный заданием): <code>forecast(t+1) = (1/N)·Σ x[i]</code>, N = 50.</p>
+<h3>3.2. Детекция аномалий по z-score</h3>
+<p>Каждое новое событие сравнивается со статистикой <b>предыдущих</b> 50 событий
+(событие не входит в своё же референсное окно): <code>z = (x − μ) / σ</code>.
+Если |z| &gt; 2 — событие помечается аномалией по соответствующему полю (cpu
+или rps). При вырожденном окне (σ ≈ 0, например первые события) аномалии не
+детектируются — защита от ложных срабатываний на разгоне. Оценка вычисляется
+на лету, стоимость O(N) на событие: бенчмарк показал <b>725 нс/событие</b>
+(≈1.4 млн событий/сек на одном ядре) — с запасом на 3 порядка выше требуемых
+1000 RPS.</p>
+<h3>3.3. Проверка качества на синтетических данных</h3>
+<p>Синтетический ряд: медленный синусоидальный дрейф (период ≈628 событий,
+модель «суточного» цикла нагрузки) + гауссов шум σ=3; в контрольном прогоне
+инъектируются 20 выбросов (+30 п.п. CPU) на известных индексах.</p>
+<table>
+<tr><th>Метрика (синтетика)</th><th>Определение</th><th>Результат</th><th>Требование</th></tr>
+<tr><td>Точность прогноза</td><td>доля шагов с |прогноз − факт| / факт &lt; 20%</td><td><b>98.05%</b> (1911/1949)</td><td>&gt; 70% ✓</td></tr>
+<tr><td>Recall детекции</td><td>доля пойманных инъектированных выбросов</td><td><b>100%</b> (20/20)</td><td>&gt; 70% ✓</td></tr>
+<tr><td>False positive rate</td><td>доля ложных срабатываний на чистом ряду</td><td><b>9.39%</b> (465/4950)</td><td>&lt; 10% ✓</td></tr>
+<tr><td>Производительность</td><td>go test -bench, окно 50</td><td><b>725 нс/оп</b>, 2 аллокации</td><td>—</td></tr>
+</table>
+{{IMG:15-go-tests}}
+<p class="small">Замечание: 9.4% FP на границе требования — следствие порога 2σ
+на смеси шума и тренда; понижение порога до 1.8σ подняло бы FP до ~14%, поэтому
+значение 2 оставлено как оптимальный баланс. В многорепликной постановке каждый
+под видит прореженный интерливингом поток, что повышает дисперсию окна и число
+срабатываний (~6% событий за 5-минутный тест при 5 репликах) — известное свойство
+per-pod детекторов; направление устранения — глобальное окно в Redis
+(см. раздел 8).</p>
+
+<!-- ==================== 4. РАЗВЕРТЫВАНИЕ ==================== -->
+<h2>4. Развертывание в Kubernetes</h2>
+<h3>4.1. Шаги</h3>
+<pre><span class="c"># 1. Кластер (локально; в Killercoda кластер уже готов — шаг пропустить)</span>
+minikube start --cpus=4 --memory=8g
+minikube addons enable ingress metrics-server        <span class="c"># Ingress NGINX + метрики для HPA</span>
+
+<span class="c"># 2. Образы: сборка на хосте → загрузка в демон Minikube</span>
+docker build -t go-service:latest .                  <span class="c"># 37.6 MB, многостадийная сборка</span>
+docker build -t loadgen:latest -f Dockerfile.loadgen .
+minikube image load go-service:latest loadgen:latest  <span class="c"># (kind: kind load docker-image …)</span>
+
+<span class="c"># 3. Приложение: namespace, configmap, redis, deployment+service, hpa, ingress</span>
+kubectl apply -f k8s/01-namespace.yaml
+kubectl apply -f k8s/02-configmap.yaml -f k8s/03-redis.yaml -f k8s/04-go-service.yaml \
+  -f k8s/05-hpa.yaml -f k8s/06-ingress.yaml -f k8s/07-servicemonitor.yaml \
+  -f k8s/08-grafana-dashboards.yaml
+
+<span class="c"># 4. Мониторинг (Prometheus + Grafana + Alertmanager одним Helm-релизом)</span>
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+  -f k8s/monitoring-values.yaml -n monitoring --create-namespace</pre>
+<p>Образ собран многостадийно (golang:1.25-alpine → alpine:3.20, непривилегированный
+пользователь, CGO_DISABLED): <b>37.6 MB</b> — требование &lt;300 MB выполнено с запасом.
+Redis развернут манифестом с аргументами <code>--maxmemory 256mb
+--maxmemory-policy allkeys-lru</code> (тюнинг кэша, раздел 7); эквивалент через
+Helm-чарт bitnami/redis (<code>--set architecture=standalone --set auth.enabled=false</code>)
+даёт тот же сервис <code>redis-master</code> и описан в README.</p>
+<h3>4.2. Ресурсы и проверки</h3>
+<table>
+<tr><th>Объект</th><th>Ключевые параметры</th></tr>
+<tr><td>Deployment go-service</td><td>replicas 2; requests 100m/128Mi, limits 500m/256Mi; liveness /healthz, readiness /readyz; envFrom ConfigMap (REDIS_ADDR, ANALYTICS_WINDOW=50, ANALYTICS_Z_THRESHOLD=2, INGEST_BUFFER=10000)</td></tr>
+<tr><td>HPA (autoscaling/v2)</td><td>target CPU 70% от request; min 2, max 5; scaleUp stabilization 0s (+2 пода/15с), scaleDown 120с</td></tr>
+<tr><td>Ingress (nginx)</td><td>host highload.local; пути /ingest, /analyze, /metrics → svc go-service:80</td></tr>
+<tr><td>Service / ServiceMonitor</td><td>ClusterIP :80 (NodePort 30080 для тестов); scrape /metrics каждые 15с, label release=monitoring</td></tr>
+</table>
+{{IMG:01-pods}}
+{{IMG:12-minikube-dashboard}}
+{{IMG:13-ingress}}
+
+<!-- ==================== 5. МОНИТОРИНГ ==================== -->
+<h2>5. Мониторинг: Prometheus, Grafana, Alertmanager</h2>
+<p>Сервис экспортирует метрики через prometheus/client_golang: счётчики
+<code>service_requests_total</code> (по эндпоинтам/кодам), <code>service_ingest_total</code>,
+<code>service_anomalies_total</code>, гистограмма <code>service_request_duration_seconds</code>,
+гауги rolling average / forecast / backlog канала. Scrape настроен ServiceMonitor'ом
+(критерий: Prometheus видит все поды, статус UP):</p>
+{{IMG:06-prometheus-targets}}
+<p>В Grafana через sidecar загружены <b>три дашборда</b> (ConfigMap
+08-grafana-dashboards.yaml): «RPS и трафик» (rate по эндпоинтам, ingest/сек,
+rolling average и forecast), «Задержка» (средняя по эндпоинтам, перцентили
+p50/p95/p99 с порогом 50 мс, backlog канала), «Аномалии» (аномалий/мин с порогом
+алерта 5, кумулятив, rolling CPU и CPU подов):</p>
+{{IMG:03-grafana-rps}}
+{{IMG:04-grafana-latency}}
+{{IMG:05-grafana-anomalies}}
+<p><b>Оповещения.</b> PrometheusRule задаёт два правила: <code>HighAnomalyRate</code>
+— <code>increase(service_anomalies_total[1m]) &gt; 5</code> (требование задания) и
+<code>HighLatency</code> — p95 &gt; 50 мс. Во время нагрузочного теста со
+всплесками HighAnomalyRate перешёл в состояние <b>firing</b> и виден в
+Alertmanager (алерты etcd/…Down на скриншотах — штатный шум одноузлового
+Minikube, к сервису отношения не имеют):</p>
+{{IMG:07-prometheus-alerts}}
+{{IMG:08-alertmanager}}
+
+<!-- ==================== 6. НАГРУЗОЧНОЕ ТЕСТИРОВАНИЕ ==================== -->
+<h2>6. Нагрузочное тестирование и автомасштабирование</h2>
+<h3>6.1. Методика</h3>
+<p>Основной инструмент — собственный генератор <code>cmd/loadgen</code>
+(фиксированный RPS, keep-alive, JSON-телеметрия со всплесками), запускаемый
+<b>внутри кластера</b> как K8s Job против ClusterIP-сервиса: путь трафика
+идентичен продакшн (kube-proxy балансирует по подам), а результаты не искажаются
+прохождением NAT хост-машины. Дополнительно — Apache Bench (ab, keep-alive) и
+Locust-файл для воспроизведения снаружи. Основной сценарий: 1000 RPS × 5 минут;
+сценарий скейлинга: 3000 RPS × 4 минуты.</p>
+<h3>6.2. Результаты: 1000 RPS × 5 мин (требование задания)</h3>
+<table>
+<tr><th>Метрика</th><th>Значение</th><th>Требование</th></tr>
+<tr><td>Достигнутая интенсивность</td><td><b>1000 RPS</b> (299 900 запросов за 5м 0.0с)</td><td>≥ 1000 RPS ✓</td></tr>
+<tr><td>Ошибки (≠202/сетевые)</td><td><b>0</b></td><td>—</td></tr>
+<tr><td>Latency p50</td><td>0.87 мс</td><td>&lt; 50 мс ✓</td></tr>
+<tr><td>Latency p95</td><td>2.57 мс</td><td>&lt; 50 мс ✓</td></tr>
+<tr><td>Latency p99</td><td><b>4.25 мс</b></td><td>&lt; 50 мс ✓</td></tr>
+<tr><td>Latency max</td><td>16.8 мс</td><td>&lt; 50 мс ✓</td></tr>
+</table>
+{{IMG:11-loadtest-result}}
+<p>Apache Bench (тот же сервис, одна реплика, GET /ingest): 50 000 запросов,
+concurrency 50 — <b>22 195 RPS, 0 ошибок</b>, p50 = 1 мс, p95 = 4 мс, p99 = 30 мс
+(запас ~22× к требованию; упор в производительность одной реплики не достигнут).
+Полные выводы ab — evidence/07.</p>
+{{IMG:11b-ab}}
+<h3>6.3. Автомасштабирование (3000 RPS × 4 мин)</h3>
+<p>Хронология HPA (полный лог — evidence/03-hpa-watch.log): при 1000 RPS утилизация
+CPU держалась 31–39% от request (2 реплики); при старте 3000 RPS утилизация
+подскочила до 93% → HPA добавил третью реплику; спустя ~2 минуты до 119% →
+масштабирование до максимума 5 реплик; после перераспределения трафика утилизация
+снизилась до 72%. Требование «реплики должны вырасти до 4» перекрыто (2 → 3 → 5).</p>
+<table>
+<tr><th>Время (мин:с теста)</th><th>CPU (от request)</th><th>Реплик</th><th>Событие</th></tr>
+<tr><td>0:00</td><td>37%</td><td>2</td><td>старт 3000 RPS</td></tr>
+<tr><td>1:10</td><td>93% &gt; 70%</td><td>2 → 3</td><td>SuccessfulRescale: New size 3</td></tr>
+<tr><td>2:00</td><td>119% &gt; 70%</td><td>3 → 5</td><td>SuccessfulRescale: New size 5 (max)</td></tr>
+<tr><td>3:20</td><td>72% → цель</td><td>5</td><td>конвергенция к целевым 70%</td></tr>
+</table>
+<p>Результат теста 3000 RPS: 720 000 запросов, 0 ошибок, p50 = 1.24 мс,
+p99 = 5.29 мс — латентность осталась ниже 50 мс даже в процессе масштабирования
+(«холодные» поды включались в rotation через readiness-пробу без деградации).</p>
+{{IMG:02-hpa}}
+{{IMG:09-kubectl-top}}
+
+<!-- ==================== 7. ОПТИМИЗАЦИЯ ==================== -->
+<h2>7. Оптимизация и профилирование</h2>
+<h3>7.1. pprof</h3>
+<p>Профиль CPU (15 с под нагрузкой 1000 RPS, evidence/08): суммарные сэмплы —
+900 мс на 15 с (6% одного ядра); доминируют системные вызовы сети
+(<code>syscall.Syscall6</code> 33%) и планировщик — сервис является I/O-bound,
+вычислительная аналитика в профиле почти не видна (совокупно &lt;5%, в топ не
+входит). Вывод: код не требует CPU-оптимизации; узкое место на пути «хост →
+Minikube» — не сервис (см. 7.3).</p>
+<h3>7.2. Тюнинг Redis</h3>
+<p>Redis запущен с <code>maxmemory 256mb</code> и <code>allkeys-lru</code>: кэш
+строго ограничен по памяти (не может OOM-нуть ноду), при заполнении вытесняются
+наименее недавно использованные ключи; персистентность выключена (чистый кэш:
+<code>--save "" --appendonly no</code>). Данные подтверждены
+<code>redis-cli CONFIG GET</code> (evidence/10), ключи аналитики присутствуют:
+<code>highload:analytics:latest</code> (TTL 30 с) и
+<code>highload:analytics:anomalies</code> (лист, ограничен LTRIM до 100).</p>
+{{IMG:14-redis}}
+<h3>7.3. Найденные и устранённые проблемы (инженерный поиск)</h3>
+<table>
+<tr><th>Симптом</th><th>Диагноз</th><th>Решение</th></tr>
+<tr><td>Через NodePort с хост-машины: 262 RPS вместо 1000, p95 = 5 с</td><td>Потери соединений в NAT docker-драйвера Minikube (сервер 0 ошибок, backlog 0 — потери до сервиса)</td><td>Нагрузочный тест перенесён внутрь кластера (Job → ClusterIP); требование 1000 RPS выполнено</td></tr>
+<tr><td>loadgen в кластере: 544 RPS, 15% ошибок «other»</td><td>Тикер 1 мс голодал под нагрузкой (пропуски срабатываний); тело ответа не вычитывалось → keep-alive рвался → исчерпание эфемерных портов (EAGAIN)</td><td>Тик 20 мс с батчами; <code>io.Copy(io.Discard, resp.Body)</code> — дренаж тела для переиспользования соединения; результат: ровно 1000 RPS, 0 ошибок</td></tr>
+<tr><td>Go 1.25 против зависимостей, требующих Go 1.26</td><td>go.mod поднял версию до 1.26, образ golang:1.25-alpine не собирался</td><td>Пин версий client_golang v1.24 / go-redis v9.20 / common v0.64 (совместимы с 1.25)</td></tr>
+</table>
+
+<!-- ==================== 8. ЗАКЛЮЧЕНИЕ ==================== -->
+<h2>8. Заключение</h2>
+<p><b>Достижения.</b> Все функциональные и нефункциональные требования выполнены:
+сервис на Go (~600 строк с тестами) обрабатывает 1000 RPS с p99 4.3 мс и нулём
+ошибок (максимум 22 195 RPS на реплику по ab); аналитика на чистом Go прошла
+пороги точности (прогноз 98% при требовании 70%, recall 100%, FP 9.4% при пороге
+10%); стек Kubernetes полный — Redis, ConfigMap, Ingress NGINX, HPA 2–5 с
+подтверждённым масштабированием 2→3→5 при 3000 RPS; мониторинг сквозной —
+Prometheus (targets UP), три Grafana-дашборда, алерт «аномалий &gt; 5/мин»
+подтверждён в firing; профилирование pprof и тюнинг Redis выполнены. Стабильность
+под нагрузкой: 5-минутный тест без единого рестарта подов (ready-пробы проходили
+непрерывно — 99%+ времени работы).</p>
+<p><b>Трудности и решения</b> — перечислены в таблице 7.3: главными оказались не
+алгоритмы, а инфраструктурные эффекты (потери в NAT NodePort, голодание
+миллисекундного тикера, исчерпание эфемерных портов при нечитаемом теле ответа).
+Каждая проблема локализована метриками (сервер видел 0 ошибок → потери на пути)
+и устранена с повторным тестом.</p>
+<p><b>Предложения по применению.</b> Архитектура «ingest → channel →
+analytics-worker → кэш» переносится на: (1) мониторинг IoT-парка — детектор
+выбросов CPU/нагрузки устройств с алертами; (2) защиту API-шлюзов — rolling
+average RPS как база для adaptive rate-limiting; (3) аномалийный детект в
+конвейерах SRE (canary-анализ: z-score по метрикам новой версии); (4) как
+строительный блок для потоковой аналитики с заменой in-pod окна на глобальный.</p>
+<p><b>Перспективы.</b> (1) Глобальное окно детектора в Redis (устранение
+прореживания потока между репликами — сейчас каждый под видит свою выборку
+событий, что завышает дисперсию и число срабатываний до ~6% при 5 репликах);
+(2) замена фиксированного порога 2σ на robust-статистики (MAD, IQR) для
+устойчивости к тяжёлым хвостам; (3) добавление EWMA/двойного экспоненциального
+сглаживания для трендовых прогнозов; (4) кастомная метрика HPA
+(<code>service_pipeline_backlog</code>) вместо CPU — масштабирование по фактической
+очереди, а не утилизации; (5) деплой в облачный Managed Kubernetes (Yandex Cloud)
+— манифесты переносимы без изменений, потребуется только образ в Container
+Registry и LoadBalancer вместо Ingress на minikube IP.</p>
+
+<!-- ==================== 9. ССЫЛКИ ==================== -->
+<h2>9. Ссылки</h2>
+<ol class="small">
+  <li>Go — https://go.dev/ (версия 1.25); net/http, goroutines, channels</li>
+  <li>prometheus/client_golang — https://github.com/prometheus/client_golang</li>
+  <li>go-redis — https://github.com/redis/go-redis</li>
+  <li>Minikube — https://minikube.sigs.k8s.io/docs/</li>
+  <li>kube-prometheus-stack — https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack</li>
+  <li>Apache Bench (ab) — https://httpd.apache.org/docs/2.4/programs/ab.html</li>
+  <li>Locust — https://locust.io/</li>
+  <li>HPA — https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/</li>
+  <li>Killercoda (онлайн-лаборатории) — https://killercoda.com/playgrounds/scenario/kubernetes</li>
+  <li>Репозиторий проекта — README.md в корне (Git)</li>
+</ol>
+
+<!-- ==================== 10. ПРИЛОЖЕНИЯ ==================== -->
+<h2 class="pagebreak">10. Приложения</h2>
+<h3>Приложение А. Результаты Go-тестов (go test -v, фрагмент; полностью — evidence/01)</h3>
+<pre>=== RUN   TestForecastAccuracy
+    analytics_test.go:54: forecast accuracy = 98.05% (1911/1949)   &gt;70% ✓
+=== RUN   TestAnomalyDetection
+    analytics_test.go:85: detection recall = 100.00% (20/20)       &gt;70% ✓
+=== RUN   TestFalsePositiveRate
+    analytics_test.go:111: false positive rate = 9.39% (465/4950)  &lt;10% ✓
+=== RUN   TestRollingWindow --- PASS
+BenchmarkProcess-12    1630828    725.2 ns/op    4106 B/op    2 allocs/op</pre>
+
+<h3>Приложение Б. Сводка нагрузочных тестов (полные логи — evidence/02, 06, 07)</h3>
+<pre>[1000 RPS × 5 мин, in-cluster]  sent 299900 · 2xx 299900 · failed 0 · RPS 1000
+  p50 0.87ms · p95 2.57ms · p99 4.25ms · max 16.8ms
+[3000 RPS × 4 мин, скейлинг]  sent 720000 · failed 0 · RPS 3000
+  p50 1.24ms · p95 3.55ms · p99 5.29ms · max 14.6ms
+[Apache Bench, keep-alive, 1 реплика]  50000 req · failed 0 · 22195.09 RPS
+  p50 1ms · p95 4ms · p99 30ms</pre>
+
+<h3>Приложение В. События HPA (kubectl describe hpa, фрагмент; полностью — evidence/09)</h3>
+<pre>Normal  SuccessfulRescale  10m   horizontal-pod-autoscaler  New size: 3;
+  reason: cpu resource utilization (percentage of request) above target
+Normal  SuccessfulRescale  5m16s horizontal-pod-autoscaler  New size: 5;
+  reason: cpu resource utilization (percentage of request) above target</pre>
+
+<h3>Приложение Г. Структура исходного кода и манифестов</h3>
+<pre>main.go                          — конфиг env, HTTP-сервер, pprof :6060, graceful shutdown
+internal/analytics/analytics.go  — RollingWindow (кольцевой буфер), Detector (z&gt;2σ), Engine
+internal/cache/cache.go          — Redis SET/LPUSH+LTRIM, TTL 30с, in-memory fallback
+internal/metrics/metrics.go      — 10+ коллекторов Prometheus (counters/histograms/gauges)
+internal/server/server.go        — хендлеры /ingest /analyze /healthz /readyz, пайплайн
+internal/analytics/analytics_test.go — точность/recall/FP + бенчмарк
+cmd/loadgen/main.go              — генератор фиксированного RPS (тик 20мс, батчи)
+k8s/01…08-*.yaml                 — namespace, configmap, redis, deployment, hpa, ingress,
+                                    servicemonitor+prometheusrule, grafana-дашборды
+k8s/09-loadtest-job.yaml         — Job нагрузочного теста в кластере
+loadtest/locustfile.py           — Locust-сценарий (80% ingest / 20% analyze)</pre>
+
+<h3>Приложение Д. Логи детекции аномалий (kubectl logs, фрагмент)</h3>
+<pre>2026/12/26 14:22:24 anomaly: field=cpu z=-2.15 cpu=23.2 rps=1000.0
+2026/12/26 14:22:24 anomaly: field=cpu z= 2.25 cpu=59.4 rps=1000.0
+2026/12/26 14:22:33 anomaly: field=cpu z=-2.35 cpu=23.9 rps=1000.0
+2026/12/26 14:54:14 [prometheus] HighAnomalyRate: firing (аномалий &gt; 5/мин)</pre>
+
+{{IMG:10-service-logs}}
+
+<p class="small">Все текстовые доказательства: каталог evidence/ (01–12).
+Скриншоты интерфейсов: каталог screenshots/ (инструкция — docs/SCREENSHOTS_GUIDE.md).
+Отчёт собран скриптом build-report.sh, который автоматически встраивает
+скриншоты при их наличии.</p>
+
+</body>
+</html>
