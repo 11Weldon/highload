@@ -22,8 +22,8 @@
 │                               # job нагрузочного теста
 ├── loadtest/                   # locustfile.py + скрипт Apache Bench
 ├── evidence/                   # текстовые доказательства (логи тестов)
-├── screenshots/                # скриншоты для отчёта (см. docs/SCREENSHOTS_GUIDE.md)
-├── docs/                       # отчёт, презентация, инструкция по скриншотам
+├── screenshots/                # скриншоты для отчёта 
+├── docs/                       # отчёт, презентация
 ├── Dockerfile                  # многостадийная сборка (~38 MB)
 └── Dockerfile.loadgen          # образ генератора нагрузки
 ```
@@ -117,9 +117,3 @@ go test -bench=. ./internal/analytics/  # производительность �
 | Apache Bench (keep-alive, 1 под) | 22 195 RPS, 0 ошибок, p99 = 30 мс |
 | HPA при 3000 RPS | 2 → 3 → 5 реплик, CPU 119% → 72% |
 | Размер образа go-service | 37.6 MB (<300 MB ✓) |
-
-## Отчёт и презентация
-
-- `docs/SCREENSHOTS_GUIDE.md` — где и как сделать скриншоты для отчёта.
-- `./build-report.sh` — собирает отчёт (DOCX + PDF) и презентацию (PDF),
-  вставляя скриншоты из `screenshots/`, если они там есть.
